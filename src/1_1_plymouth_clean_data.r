@@ -2,7 +2,7 @@
 
     # load plymouth data
         plymouth_patients <- read_excel("data/MecRox_Data_Plymouth_reorganised.xlsx", sheet = "Patient Summary")
-        plymouth_hourly   <- read_excel("data/MecRox_Data_Plymouth_reorganised.xlsx", sheet = "Hourly Readings")
+        plymouth_hourly   <- read_excel("data/MECROX_plymouth_data_cleaned121126.xlsx")
 
     # strip non-numeric characters from MecRox No. so IDs match across sheets
         plymouth_patients <- plymouth_patients %>%
@@ -58,6 +58,16 @@
         mutate( SpO2Value = as.numeric(SpO2Value))
 
     #### addition of PF ratio data
+    plymouth_data_pfratio <- plymouth_hourly %>%
+        select(MECROXStudy, UKRoxTime, IMVStart, Treatment, PFRatioTime, PFRatioValue) %>%
+        filter(!is.na(PFRatioTime), !is.na(PFRatioValue))
+    
+        #calculate SF ratio
+        plymouth_data_sfratio <- plymouth_hourly %>%
+           select(MECROXStudy, UKRoxTime, IMVStart, Treatment, SpO2Time, SpO2Value, `FiO2 (%)`) %>%
+            mutate(SFRatio = SpO2Value / (`FiO2 (%)` / 100)) %>%
+            rename (FIO2Value = `FiO2 (%)`) 
+            
     plymouth_data_pfratio <- plymouth_hourly %>%
         select(MECROXStudy, UKRoxTime, IMVStart, Treatment, PFRatioTime, PFRatioValue) %>%
         filter(!is.na(PFRatioTime), !is.na(PFRatioValue))

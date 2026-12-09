@@ -109,3 +109,49 @@ data_pfratio <- data_pfratio %>%
 data_pfratio <- data_pfratio %>%
     mutate(TimeSinceRandomisation = as.numeric(difftime(PFRatioTime, UKRoxTime, units = "hours")))
     # filter(TimeSinceRandomisation <= 120 & TimeSinceRandomisation >= -12)
+
+
+#### Adding in FiO2 data to calculate S/F ratio
+# UKRoxData_V6_AddedFIO2.xlsx has one FiO2 value per SpO2 reading and already
+# includes patient 014, so only plymouth_data_sfratio is appended (not ID14)
+data_SF <- read_excel("data/UKRoxData_V6_AddedFIO2.xlsx") %>%
+    rename(SpO2Time = `SpO2Time/FIO2 Time`) %>%
+    select(MECROXStudy, IMVStart, UKRoxTime, SpO2Time, SpO2Value, FiO2Value, Treatment) %>%
+    mutate(
+        SpO2Value = as.numeric(SpO2Value),
+        # missing FiO2 is recorded as the text "NULL" - becomes NA
+        FiO2Value = suppressWarnings(as.numeric(FiO2Value)),
+        # match plymouth's character datetimes so the two can be bound
+        SpO2Time  = format(SpO2Time, "%Y-%m-%d %H:%M")
+    )
+
+#append plymouth data (its FiO2 column is named FIO2Value)
+data_SF <- bind_rows(
+        data_SF,
+        plymouth_data_sfratio %>%
+            rename(FiO2Value = FIO2Value) %>%
+            select(-SFRatio)
+    ) %>%
+    filter(!is.na(MECROXStudy), !is.na(SpO2Time), !is.na(SpO2Value), !is.na(FiO2Value))
+
+#format date/time variables
+data_SF <- data_SF %>%
+    mutate(
+        SpO2Time  = parse_datetime_flex(SpO2Time),
+        UKRoxTime = parse_datetime_flex(UKRoxTime),
+        IMVStart  = parse_datetime_flex(IMVStart)
+    )
+
+# remove SpO2 less than 80 (as for SpO2 data) and calculate S/F ratio
+data_SF <- data_SF %>%
+    filter(SpO2Value >= 80) %>%
+    mutate(SFRatio = SpO2Value / (FiO2Value / 100))
+
+# calculate time since randomisation
+data_SF <- data_SF %>%
+    mutate(TimeSinceRandomisation = as.numeric(difftime(SpO2Time, UKRoxTime, units = "hours")))
+
+# recode treatment labels
+data_SF <- data_SF %>%
+    mutate(Treatment = recode(Treatment, "Usual" = "Usual care"))
+

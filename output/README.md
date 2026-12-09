@@ -15,6 +15,7 @@ PNG plots produced by the figure scripts.
 | `lowess_spo2_dots_split.png` | `2_Spo2_figures.r` | Split Lowess with data points |
 | `gam_spo2.png` | `2_Spo2_figures.r` | GAM curve for SpO2 |
 | `gam_me_spo2.png` | `2_Spo2_figures.r` | Mixed effects GAM for SpO2 |
+| `maxtime_by_treatment.png` | — | Legacy: no longer produced by any current script |
 
 ## tables/
 

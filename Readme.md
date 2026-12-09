@@ -1,6 +1,6 @@
 # MecROX — SpO2 & PF Ratio Analysis
 
-Analysis of SpO2 and PF ratio values over time since randomisation in the UKRox dataset.
+Analysis of SpO2 and PF ratio values over time since randomisation in the UK-ROX dataset (MecROX sub-study), including additional Plymouth and UHS (ID14) patients.
 
 ## Project Structure
 
@@ -10,6 +10,7 @@ src/                # Analysis scripts (run in order)
 output/
   figures/          # Generated plots (.png)
   tables/           # Generated summary tables (.html, .png, .xlsx)
+write_up/           # Protocol / manuscript drafts (gitignored)
 ```
 
 ## Package management
@@ -24,23 +25,38 @@ to install the exact package versions recorded in `renv.lock`. After adding or u
 
 ## Scripts
 
-Run scripts in numerical order. Each script sources `1_clean_data.r` automatically.
+Run scripts in numerical order. Each analysis script sources `1_clean_data.r` automatically (which in turn sources the `1_1_*` scripts) — run from the project root so relative paths resolve.
 
 ### `src/1_clean_data.r`
-Loads and cleans both raw datasets, sourcing `src/1_1_plymouth_clean_data.r` to bring in the Plymouth patients:
+Loads and cleans the UK-ROX data, then sources two site-specific scripts and appends their patients:
+- `src/1_1_plymouth_clean_data.r` — Plymouth patients
+- `src/1_1_clean_data_id14.r` — UHS patient ID14
 
-**SpO2 data** (`UKRoxData.xlsx` + Plymouth `MecRox_Data_Plymouth_reorganised.xlsx`) → `data`
+**SpO2 data** (`UKRoxData.xlsx` + Plymouth + ID14) → `data`
 - Selects `MECROXStudy`, `IMVStart`, `UKRoxTime`, `SpO2Time`, `SpO2Value`, `Treatment`
+- Parses datetimes from the mixed source formats (`dd/mm/yyyy HH:MM`, `yyyy-mm-dd HH:MM[:SS]`, `yyyy-mm-dd`)
 - Removes SpO2 values below 80 and missing records
-- Calculates `TimeSinceRandomisation` (hours); filters to −12 to +120 h
+- Calculates `TimeSinceRandomisation` (hours) and per-patient `Maxtime`
+- Recodes `Usual` → `Usual care`
 
-**PF ratio data** (`UKRoxData_V3.xlsx` + Plymouth `MecRox_Data_Plymouth_reorganised.xlsx`) → `data_pfratio`
+**PF ratio data** (`UKRoxData_V3.xlsx` + Plymouth + ID14) → `data_pfratio`
 - Combines `PFRatio_Between_IMVStartTime_&_UKRoxTime` and `PFRatio_Between_UKRoxTime_+_5DaysUKRoxTime` per patient
 - Parses comma-separated `(datetime)value` entries into individual rows
-- Calculates `TimeSinceRandomisation`; filters to −12 to +120 h
+- Calculates `TimeSinceRandomisation`; recodes `Usual` → `Usual care`
+
+> The −12 to +120 h filter is no longer applied at cleaning stage — the time window is set in each figure (axis limits) and table (12-hour bins, pre-randomisation collapsed to −12).
 
 ### `src/1_1_plymouth_clean_data.r`
-Loads and reshapes the Plymouth site data (`MecRox_Data_Plymouth_reorganised.xlsx`) to match the main UK-ROX variable names, producing `plymouth_data` and `plymouth_data_pfratio`, which are appended to the main datasets in `1_clean_data.r`.
+Reshapes Plymouth site data to match UK-ROX variable names, producing `plymouth_data` and `plymouth_data_pfratio`.
+- Patient-level randomisation info (`IMV Start`, `UK ROX Enrolled`) from `MecRox_Data_Plymouth_reorganised.xlsx` (sheet *Patient Summary*)
+- Hourly readings from `MECROX_plymouth_data_cleaned121126.xlsx`
+- Excludes patient 101 (ineligible)
+- SpO2 time uses the recorded reading time where available, otherwise the hour of the shift
+- PF ratio (kPa) calculated as `PaO2 (kPa) / (FiO2 (%) / 100)`
+- Recodes `Control` → `Usual`, `Intervention` → `Conservative`
+
+### `src/1_1_clean_data_id14.r`
+Loads UHS patient ID14 from `MecroxStudyID14.xlsx` (same column layout as `UKRoxData`), producing `id14_data` and `id14_data_pfratio`.
 
 ---
 
@@ -100,6 +116,6 @@ Summary table of mean PF ratio (SD) per 12-hour window, by treatment group.
 
 ## Notes
 - All figures and tables stratify by `Treatment`
-- Pre-randomisation window is collapsed to a single bin (−12 to 0 h)
+- Pre-randomisation window is collapsed to a single bin (−12 to 0 h); PF ratio observation-level table is truncated at 120 h
 - Mixed effects GAM fitted using `mgcv::gamm`
 - Tables use `gtsummary`; figures combined with `patchwork`; Excel export requires `huxtable`
